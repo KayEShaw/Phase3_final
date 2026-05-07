@@ -85,5 +85,39 @@ def add_to_cart(product_id):
     # 3. Go back to the merch page
     return redirect(url_for('dashboard'))
 
+@app.route('/cart')
+def view_cart():
+    if 'cart' not in session or not session['cart']:
+        return render_template('cart.html', cart_items=[], total=0)
+
+    db = mysql.connector.connect(
+        host="localhost",
+        user="root",           
+        password="Lulu1991!", 
+        database="phase3_kay_db"
+    )
+    cursor = db.cursor(dictionary=True)
+
+    # Get full details for all IDs currently in the session cart
+    # We use 'IN' to fetch multiple IDs at once
+    placeholders = ', '.join(['%s'] * len(session['cart']))
+    query = f"SELECT * FROM MERCH_STOCK WHERE Product_id IN ({placeholders})"
+    
+    cursor.execute(query, tuple(session['cart']))
+    raw_items = cursor.fetchall()
+    
+    # Because 'IN' doesn't handle duplicates well, we match the database
+    # info back to the session list to account for quantity
+    cart_items = []
+    total = 0
+    for item_id in session['cart']:
+        for item in raw_items:
+            if item['Product_id'] == item_id:
+                cart_items.append(item)
+                total += item['Price']
+
+    db.close()
+    return render_template('cart.html', cart_items=cart_items, total=total)
+
 if __name__ == '__main__':
     app.run(debug=True)
